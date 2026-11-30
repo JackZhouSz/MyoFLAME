@@ -121,6 +121,14 @@ where 5.23 and 2.10 are the closers' torque capacities relative to the jaw-depre
 The activations are estimates of how much each muscle contributes to the observed FLAME
 deformation, not measurements of muscle effort.
 
+The definitions the columns were built from (bone origin, skin insertion, footprint, pull
+direction and strength of every muscle) are in `myoflame/data/muscle_definitions.json`:
+
+```python
+from myoflame import load_muscle_definitions
+definitions = load_muscle_definitions()["muscles"]    # one entry per column, in column order
+```
+
 ## Tests
 
 ```
@@ -128,6 +136,25 @@ python -m unittest discover -s tests -v
 ```
 
 Tests that need FLAME skip until `model/FLAME2020/generic_model.pkl` is present.
+
+## License
+
+This repository is released under the MIT license (see `LICENSE`). Two files contain
+third-party material under its own terms.
+
+`myoflame/data/muscle_definitions.json` is released under
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), because the muscle
+attachments were refined against the Z-Anatomy atlas ("Z-Anatomy - The libre 3D atlas of
+anatomy - CC-BY-SA 4.0", built on "BodyParts3D - The Database Center for Life Science -
+CC-BY-SA 2.1 Japan").
+
+The cranium and mandible of the template skull in `viewer/data/anatomy.bin` are adapted from
+["Human Male Skull"](https://sketchfab.com/3d-models/human-male-skull-f1eaaef50e5845c796d6834fd1b702e5)
+by Ruslan Gadzhiev, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+The mesh was cleaned, remeshed to an even vertex density, made mirror-symmetric and aligned to
+the FLAME template.
+
+FLAME is licensed separately by its authors and is not part of this repository.
 
 ## Citation
 

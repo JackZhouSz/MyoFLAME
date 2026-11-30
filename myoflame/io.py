@@ -28,6 +28,18 @@ def load_expressions(data_dir=DATA_DIR) -> dict:
     return {key: data[key] for key in data.files}
 
 
+def load_muscle_definitions(data_dir=DATA_DIR) -> dict:
+    """The muscle definitions the response basis was built from (see docs/MODEL.md).
+
+    ``muscles`` has one entry per column, in column order. Line and jaw muscles carry the bone
+    origin ``origin_mm`` (FLAME template frame, millimetres), the skin insertion as a FLAME
+    vertex index ``insertion_vertex``, the footprint width and decay, the pull direction and
+    ``strength_mm`` (largest skin displacement at activation 1). Ring muscles carry the centre,
+    radius and plane normal of their ring. ``build`` holds the parameters shared by all columns.
+    """
+    return json.loads((Path(data_dir) / "muscle_definitions.json").read_text())
+
+
 def load_action_units(data_dir=DATA_DIR) -> dict:
     """FACS action unit -> name and the muscle columns that perform it."""
     return json.loads((Path(data_dir) / "action_units.json").read_text())

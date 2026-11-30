@@ -50,6 +50,31 @@ class ModelFiles(unittest.TestCase):
         for entry in units.values():
             self.assertTrue(set(entry["muscles"]) <= names)
 
+    def test_muscle_definitions_match_the_response_basis(self):
+        definitions = json.loads((DATA_DIR / "muscle_definitions.json").read_text())
+        grid = np.load(DATA_DIR / "muscle_responses.npz")
+        names, types = grid["muscle_names"].tolist(), grid["muscle_types"].tolist()
+        obs = grid["flame_obs_idx"]
+        row = {int(vertex): k for k, vertex in enumerate(obs)}
+        closed = grid["R_grid"][int(np.argmin(np.abs(grid["jaw_open_bins"]))),
+                                int(np.argmin(np.abs(grid["jaw_lateral_bins"])))].reshape(len(obs), 3, len(names))
+        muscles = definitions["muscles"]
+        self.assertEqual([m["name"] for m in muscles], names)
+        self.assertEqual([m["type"] for m in muscles], [{"A": "line", "B": "ring", "C": "jaw"}[t] for t in types])
+        by_name = {m["name"]: m for m in muscles}
+        for k, muscle in enumerate(muscles):
+            peak_mm = 1000.0 * float(np.linalg.norm(closed[:, :, k], axis=1).max())
+            self.assertLess(abs(peak_mm - muscle["strength_mm"]) / muscle["strength_mm"], 0.05, muscle["name"])
+            if muscle["type"] == "ring":
+                continue
+            pull = np.asarray(muscle["pull_direction"])
+            moved = closed[row[muscle["insertion_vertex"]], :, k]
+            self.assertGreater(float(moved @ pull) / float(np.linalg.norm(moved) * np.linalg.norm(pull)), 0.85,
+                               muscle["name"])
+            if muscle["side"] == "L":
+                mirrored = by_name[muscle["name"][:-2] + "_R"]["origin_mm"]
+                np.testing.assert_allclose(np.asarray(muscle["origin_mm"]) * [-1.0, 1.0, 1.0], mirrored, atol=0.02)
+
 
 class JawMap(unittest.TestCase):
     def setUp(self):

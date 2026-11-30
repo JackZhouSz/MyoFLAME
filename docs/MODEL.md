@@ -96,6 +96,88 @@ function of the jaw activations. Jaw poses outside the calibrated range are repo
 `jaw_in_domain`; the skin keeps the given jaw rotation, the activations use the nearest
 calibrated position.
 
+## Muscle definitions
+
+`myoflame/data/muscle_definitions.json` (`myoflame.load_muscle_definitions()`) lists what every
+column was built from, in the frame of the FLAME 2020 mean template (millimetres; +x is the
+subject's left, +y up, +z front):
+
+* line and jaw muscles: the bone origin `origin_mm`, the skin insertion as a FLAME vertex
+  index `insertion_vertex` (its position is `v_template[insertion_vertex]`), the footprint
+  width `footprint_sigma_mm`, the decay length `decay_mm` from the insertion towards the
+  origin, the unit `pull_direction`, `inward` (1: full 3D pull towards the origin; 0:
+  tangential pull only, for muscles that lie on bone) and `strength_mm`, the largest skin
+  displacement of the column at activation 1;
+* ring muscles: the centre, mean radius and plane normal of the ring, and `strength_mm`;
+* `build`: the parameters shared by all columns.
+
+```python
+from myoflame import load_muscle_definitions
+
+definitions = load_muscle_definitions()
+zygomaticus = next(m for m in definitions["muscles"] if m["name"] == "Zygomaticus_Major_L")
+zygomaticus["origin_mm"]          # [55.0, 2.0, 18.0], on the zygomatic body
+zygomaticus["insertion_vertex"]   # 1701, at the corner of the mouth
+zygomaticus["strength_mm"]        # 12.0
+```
+
+The right side of every bilateral muscle is the mirror of the left. The definitions belong to
+the template face: the origins lie on a template skull (the mesh in `viewer/data/anatomy.bin`,
+adapted from "Human Male Skull" by Ruslan Gadzhiev, CC BY 4.0; see the README) and are not
+adapted to the identity, and the response basis is the same for all identities.
+The attachment sites and lines of action were placed by hand, following standard anatomical
+descriptions of each muscle, and were refined against the muscle meshes of the Z-Anatomy
+atlas. The strengths are hand-set upper bounds of how far each muscle moves the skin. They are
+modelling choices, not measurements.
+
+## How the response basis is built
+
+A column of `R` is the skin displacement of one muscle at activation 1, computed on the FLAME
+template surface in four steps.
+
+1. **Footprint.** A line muscle acts on a patch of skin around its insertion: a Gaussian of
+   width `footprint_sigma_mm` across the line of action, measured in geodesic distance on the
+   mesh (so the patch does not jump across the lip seam), with weight 1 at the insertion and an
+   exponential decay over `decay_mm` towards the origin. A ring muscle acts on its region (the
+   lips, split at the seam and at the midline; the skin around the eye, split into an orbital
+   and a palpebral band) with a 6 mm Gaussian fall-off outside it.
+2. **Pull.** A line muscle pulls its whole footprint in one direction, from the insertion
+   towards the origin; muscles that lie on bone (the frontalis, corrugator, depressor
+   supercilii, procerus, transverse nasalis and levator labii superioris alaeque nasi) keep
+   only the component tangent to the skin. A ring pulls towards its centre in proportion to
+   the distance, with the component across the opening reduced to 0.3; the orbicularis oris
+   adds a forward protrusion. The pull of the lid columns (palpebral orbicularis oculi and
+   levator palpebrae superioris) is projected tangent to the eyeball, so the lids slide over
+   the globe.
+3. **Solve.** The force density `f` = footprint x pull becomes a displacement through a
+   screened Laplace operator on the template surface, `u = K^-1 M f` with `K = -L + M / l^2`
+   (`L` the cotangent Laplacian, `M` the lumped mass matrix, `l` = 16 mm). Pairs of upper and
+   lower lip vertices within 3 mm of each other are in frictionless contact, so the lips do
+   not pass through each other. The column is scaled so that its largest displacement equals
+   `strength_mm`.
+4. **Data residual.** The soft-tissue columns then receive a correction inside their own
+   footprint, taken from FLAME's expression space: the corrections are fitted jointly so that
+   bounded least-squares reconstructions of the 218 D3DFACS expressions improve. The
+   correction is mirror-symmetric, restricted to the outer face skin (not the lids, the inner
+   lips or the nostril rims), capped relative to the column's peak, and scaled down until no
+   single column stretches a mesh edge by more than 70% and no reconstructed expression by
+   more than 90%, and none flips a face. The columns are therefore not a pure function of the
+   definitions: the definitions fix where and in which direction a muscle acts and how
+   strongly, the residual adds detail such as the nasolabial fold.
+
+The jaw muscle columns are built the same way but are not used for the skin: the jaw muscles
+act through the jaw joint (previous section). The code that performs this construction is not
+part of the release; this section and the definitions file describe it.
+
+## Relation to the paper
+
+The released model is a revised version of the model in the paper. The paper computes the
+response basis with a linear finite-element solve on a tetrahedral mesh for 42 muscles and
+keeps the jaw muscles at zero. The release uses the surface construction above with 50 columns
+(the ring muscles are split into parts, the levator palpebrae superioris and the platysma are
+added) and lets the jaw muscles drive the jaw joint. The inputs and outputs, the FLAME
+topology and the inverse-physics formulation are the same.
+
 ## Where the activations come from
 
 **Surrogate (default).** A small network predicts the activations from the FLAME
@@ -138,5 +220,6 @@ returned `rms` says how far it is.
 | `myoflame/data/jaw_calibration.npz` | jaw calibration grid and temporomandibular joint frame |
 | `myoflame/data/expressions.npz` | the 218 D3DFACS expressions as FLAME 2020 parameters (`label` is the FACS code) |
 | `myoflame/data/action_units.json` | FACS action unit to muscle columns |
+| `myoflame/data/muscle_definitions.json` | origin, skin insertion, footprint, pull direction and strength of every column, and the build parameters (CC BY-SA 4.0) |
 | `viewer/data/*.bin` | the same model, in float16, for the browser viewer |
 | `viewer/data/flame.bin`, `verify.bin` | FLAME 2020 and reference meshes for the viewer, written by `demos/build_viewer_data.py` from your own FLAME file (not in the repository) |

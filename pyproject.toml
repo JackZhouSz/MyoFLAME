@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "myoflame"
-version = "1.0.0"
+version = "1.0.1"
 description = "Muscle activations and muscle-driven skin for the FLAME 3D head model"
 readme = "README.md"
 license = { text = "MIT" }
